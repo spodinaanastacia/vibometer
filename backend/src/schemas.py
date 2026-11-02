@@ -1,12 +1,14 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
 from uuid import UUID
 from datetime import date, datetime
 from typing import Optional, List
+
 
 # --- ТРЕБОВАНИЕ 1 & 2: Вход / Регистрация Студента ---
 class StudentAuthRequest(BaseModel):
     email: str  # В реальном приложении лучше EmailStr, пока оставим str для простоты
     newsletter_consent: bool = False
+
 
 class StudentAuthResponse(BaseModel):
     student_id: UUID
@@ -34,3 +36,12 @@ class StandResponse(BaseModel):
 # --- ТРЕБОВАНИЕ 3: Оценка стенда ---
 class RateStandRequest(BaseModel):
     rating: int  # Валидация от 1 до 5 будет на бэке
+
+# --- НОВОЕ: Для витрины мероприятий (UC-0) ---
+class EventShortInfo(BaseModel):
+    id: UUID
+    name: str
+    description: Optional[str] = None
+    date: date
+    location: str
+    status: str  # Будет принимать значения: "Текущее", "Предстоящее", "Завершено"

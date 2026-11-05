@@ -45,3 +45,51 @@ class EventShortInfo(BaseModel):
     date: date
     location: str
     status: str  # Будет принимать значения: "Текущее", "Предстоящее", "Завершено"
+
+# --- МОРШРУТЫ ОРГАНИЗАТОРА ---
+
+# 1. Авторизация
+class OrganizerLoginRequest(BaseModel):
+    email: str
+    password: str
+
+class OrganizerLoginResponse(BaseModel):
+    token: str
+    organizer_id: UUID
+    company_name: str
+
+# 2. Создание мероприятия
+class EventCreateRequest(BaseModel):
+    name: str
+    description: Optional[str] = None
+    date: date
+    start_at: datetime
+    end_at: datetime
+    location: str
+
+class EventCreateResponse(BaseModel):
+    event_id: UUID
+    name: str
+    status: str  # Будет возвращать "Черновик"
+    share_url: str
+    qr_code_svg: str  # Строка в формате SVG для отображения и скачивания векторного QR
+
+# 3. Добавление Стенда
+class StandCreateRequest(BaseModel):
+    name: str
+    description: Optional[str] = None
+    logo: Optional[str] = None
+    map_position: str  
+
+class StandCreateResponse(BaseModel):
+    stand_id: UUID
+    name: str
+    map_position: str
+
+# 4. Сохранение конфигурации Карты (Сетки гексагонов)
+class MapGridItem(BaseModel):
+    stand_id: UUID
+    map_position: str   
+
+class SaveMapRequest(BaseModel):
+    grid: List[MapGridItem]

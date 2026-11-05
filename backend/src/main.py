@@ -2,6 +2,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.routes import student
+from src.routes import student, organizer
 
 app = FastAPI(
     title="Вайбометр API — Модуль Студент",
@@ -20,6 +21,7 @@ app.add_middleware(
 
 # Подключаем наши эндпоинты модуля Студент
 app.include_router(student.router)
+app.include_router(organizer.router)
 
 @app.get("/")
 def root():
@@ -28,3 +30,4 @@ def root():
 if __name__ == "__main__":
     # Запуск без указания строкового пути, чтобы reloader не путался в папках
     uvicorn.run(app, host="0.0.0.0", port=8000)
+

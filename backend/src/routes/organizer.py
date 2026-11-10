@@ -5,6 +5,10 @@ from uuid import UUID, uuid4
 from src.database import execute_query
 from src.schemas import OrganizerLoginRequest, OrganizerLoginResponse, EventCreateRequest, EventCreateResponse
 from src.schemas import StandCreateRequest, StandCreateResponse, SaveMapRequest
+from fastapi import WebSocket, WebSocketDisconnect
+from fastapi.responses import StreamingResponse
+from openpyxl import Workbook
+from io import BytesIO
 
 router = APIRouter(prefix="/api/v1/organizer", tags=["Organizer Module"])
 
@@ -146,3 +150,160 @@ def save_event_map(event_id: UUID, payload: SaveMapRequest):
         execute_query(update_query, (item.map_position, str(item.stand_id), str(event_id)))
 
     return {"status": "success", "message": "Конфигурация карты и позиции стендов успешно сохранены"}
+
+# 5. WEBSOCKET: Менеджер живой трансляции оценок (BACK 14)
+class ConnectionManager:
+    def __init__(self):
+        # Храним активные веб-сокет соединения для каждого мероприятия
+        # Структура: { event_id_строка: [список_веб_сокетов] }
+        self.active_connections: dict[str, list[WebSocket]] = {}
+
+    async def connect(self, websocket: WebSocket, event_id: str):
+        await websocket.accept()
+        if event_id not in self.active_connections:
+            self.active_connections[event_id] = []
+        self.active_connections[event_id].append(websocket)
+
+    def disconnect(self, websocket: WebSocket, event_id: str):
+        if event_id in self.active_connections:
+            self.active_connections[event_id].remove(websocket)
+            if not self.active_connections[event_id]:
+                del self.active_connections[event_id]
+
+    async def broadcast_event_update(self, event_id: str):
+        """
+        Собирает свежие средние оценки по всем стендам ивента из базы 
+        и мгновенно рассылает их всем подключенным экранам трансляции.
+        """
+        if event_id not in self.active_connections:
+            return
+
+        # Берем свежие агрегированные данные из PostgreSQL
+        query = """
+            SELECT s.id as stand_id, s.map_position, ROUND(AVG(r.rating), 2) as average_rating
+            FROM moodmape.stand s
+            LEFT JOIN moodmape.rating r ON s.id = r.stand_id
+            WHERE s.event_id = %s
+            GROUP BY s.id;
+        """
+        rows = execute_query(query, (event_id,), fetch_all=True)
+        
+        # Формируем легкий JSON-пакет для фронтенда
+        data_to_send = {
+            "type": "MAP_UPDATE",
+            "stands": [
+                {
+                    "stand_id": str(row['stand_id']),
+                    "map_position": row['map_position'],
+                    "average_rating": float(row['average_rating']) if row['average_rating'] else None
+                } for row in rows
+            ]
+        }
+
+        # Рассылаем всем клиентам, кто сейчас смотрит на эту карту
+        for connection in self.active_connections[event_id]:
+            try:
+                await connection.send_json(data_to_send)
+            except Exception:
+                # Если кто-то отвалился некорректно — почистим его позже при disconnect
+                pass
+
+# Инициализируем глобальный менеджер подключений
+ws_manager = ConnectionManager()
+
+
+@router.websocket("/ws/event/{event_id}")
+async def websocket_endpoint(websocket: WebSocket, event_id: UUID):
+    """
+    Точка подключения для Экранов Трансляции и Дашбордов аналитики.
+    Удерживает постоянную связь и ждет бродкаст-событий.
+    """
+    event_str = str(event_id)
+    await ws_manager.connect(websocket, event_str)
+    
+    # Сразу при подключении отправляем клиенту текущее состояние карты
+    await ws_manager.broadcast_event_update(event_str)
+    
+    try:
+        while True:
+            # Держим соединение открытым и слушаем сообщения от клиента (если будут)
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket, event_str)
+
+# =====================================================================
+# 6. ОТЧЕТЫ: Выгрузка аналитики в Excel (UC-ОРГ-4, BACK 15)
+# =====================================================================
+@router.get("/event/{event_id}/export-report")
+def export_event_report(event_id: UUID):
+    """
+    Генерирует Excel-отчет (.xlsx) по итогам мероприятия:
+    Лист 1: Аналитика по стендам (Средний балл, количество голосов).
+    Лист 2: Контакты студентов (только те, кто дал согласие на рассылку).
+    """
+    # 1. Проверяем существование мероприятия
+    event_query = "SELECT name FROM moodmape.event WHERE id = %s;"
+    event = execute_query(event_query, (str(event_id),), fetch=True)
+    if not event:
+        raise HTTPException(status_code=404, detail="Мероприятие не найдено")
+
+    # 2. Выгружаем данные по стендам и их оценкам
+    stands_query = """
+        SELECT s.name, s.map_position, 
+               ROUND(AVG(r.rating), 2) as avg_rating, 
+               COUNT(r.id) as total_votes
+        FROM moodmape.stand s
+        LEFT JOIN moodmape.rating r ON s.id = r.stand_id
+        WHERE s.event_id = %s
+        GROUP BY s.id, s.name, s.map_position
+        ORDER BY avg_rating DESC NULLS LAST;
+    """
+    stands_data = execute_query(stands_query, (str(event_id),), fetch_all=True)
+
+    # 3. Выгружаем контакты студентов с согласием на рассылку (newsletter_consent = True)
+    students_query = """
+        SELECT DISTINCT s.email, s.first_name, s.last_name
+        FROM moodmape.student s
+        JOIN moodmape.event_student es ON s.id = es.student_id
+        WHERE es.event_id = %s AND s.newsletter_consent = TRUE;
+    """
+    students_data = execute_query(students_query, (str(event_id),), fetch_all=True)
+
+    # 4. Генерируем Excel-документ в оперативной памяти с помощью openpyxl
+    wb = Workbook()
+    
+    # Лист 1: Стенды
+    ws_stands = wb.active
+    ws_stands.title = "Аналитика стендов"
+    ws_stands.append(["Название стенда", "Позиция на карте", "Средняя оценка", "Всего голосов"])
+    for row in stands_data:
+        ws_stands.append([
+            row['name'], 
+            row['map_position'], 
+            float(row['avg_rating']) if row['avg_rating'] else "Нет оценок", 
+            row['total_votes']
+        ])
+
+    # Лист 2: Контакты (Маркетинг)
+    ws_students = wb.create_sheet(title="Контакты для рассылки")
+    ws_students.append(["Email студента", "Имя", "Фамилия"])
+    for row in students_data:
+        ws_students.append([
+            row['email'], 
+            row['first_name'] if row['first_name'] else "-", 
+            row['last_name'] if row['last_name'] else "-"
+        ])
+
+    # Сохраняем книгу в бинарный поток памяти, чтобы сразу отдать пользователю на скачивание
+    file_stream = BytesIO()
+    wb.save(file_stream)
+    file_stream.seek(0)
+
+    filename = f"Report_{event['name'].replace(' ', '_')}.xlsx"
+
+    # Возвращаем файл в браузер в виде скачиваемого потока данных
+    return StreamingResponse(
+        file_stream,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )

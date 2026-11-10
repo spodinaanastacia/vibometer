@@ -200,4 +200,13 @@ def rate_stand(stand_id: UUID, event_student_id: UUID, payload: RateStandRequest
     """
     execute_query(insert_rating, (str(event_student_id), str(stand_id), payload.rating))
     
+    # --- ДОБАВЛЯЕМ МАГИЮ REAL-TIME ОБНОВЛЕНИЯ ---
+    # Импортируем менеджер из роутов организатора прямо здесь, чтобы избежать циклического импорта
+    from src.routes.organizer import ws_manager
+    import asyncio
+    
+    # Запускаем фоновую рассылку обновления для всех экранов трансляций этого ивента
+    asyncio.create_task(ws_manager.broadcast_event_update(str(stand['event_id'])))
+    # ---------------------------------------------
+
     return {"status": "success", "message": "Оценка успешно сохранена"}

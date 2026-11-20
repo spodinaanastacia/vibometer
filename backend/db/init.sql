@@ -88,3 +88,19 @@ CREATE INDEX idx_organizer_email ON moodmape.organizer(email);
 CREATE INDEX idx_event_owner ON moodmape.event(owner_id);
 CREATE INDEX idx_stand_event ON moodmape.stand(event_id);
 CREATE INDEX idx_rating_stand ON moodmape.rating(stand_id);
+
+-- 7. НОВАЯ ТАБЛИЦА: Неизменяемый лог аудита действий Администратора (BACK 17)
+CREATE TABLE IF NOT EXISTS moodmape.audit_log (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    admin_id VARCHAR(100) NOT NULL, -- ID или логин администратора
+    action_type VARCHAR(50) NOT NULL, -- CREATE, UPDATE, BLOCK, DELETE
+    target_table VARCHAR(50) NOT NULL, -- student, organizer, event, stand
+    target_id UUID NOT NULL,
+    old_value TEXT, -- Что было до изменения (JSON или строка)
+    new_value TEXT, -- Что стало после изменения
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Запрещаем изменять и удалять записи из лога аудита на уровне PostgreSQL (Append-Only)
+CREATE OR REPLACE RULE prevent_audit_update AS ON UPDATE TO moodmape.audit_log DO INSTEAD NOTHING;
+CREATE OR REPLACE RULE prevent_audit_delete AS ON DELETE TO moodmape.audit_log DO INSTEAD NOTHING;

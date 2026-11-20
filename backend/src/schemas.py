@@ -93,3 +93,22 @@ class MapGridItem(BaseModel):
 
 class SaveMapRequest(BaseModel):
     grid: List[MapGridItem]
+
+# --- МОДУЛЬ АДМИНИСТРАТОРА ---
+
+# Создание организатора (UC-АДМ-1)
+class AdminCreateOrganizerRequest(BaseModel):
+    email: str
+    password: str
+    company_name: str
+    events_limit: int = 5
+
+class AdminUpdateStatusRequest(BaseModel):
+    status: str  # 'Active' или 'Blocked' (для организатора) / 'Active' или 'Banned' (для студента)
+
+# Сквозной поиск и ручное редактирование (UC-АДМ-2)
+class AdminManualEditRequest(BaseModel):
+    table_name: str  # 'student', 'event', 'stand'
+    record_id: UUID
+    field_name: str  # Например: 'email', 'name'
+    new_value: str

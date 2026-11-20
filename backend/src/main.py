@@ -2,11 +2,11 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.routes import student
-from src.routes import student, organizer
+from src.routes import student, organizer, admin 
 
 app = FastAPI(
-    title="Вайбометр API — Модуль Студент",
-    description="Бэкенд-сервис для сбора обратной связи на стендовых мероприятиях ШИФТ",
+    title="Вайбометр API",
+    description="Бэкенд-сервис для сбора обратной связи на стендовых мероприятиях",
     version="1.0.0"
 )
 
@@ -22,6 +22,7 @@ app.add_middleware(
 # Подключаем наши эндпоинты модуля Студент
 app.include_router(student.router)
 app.include_router(organizer.router)
+app.include_router(admin.router)
 
 @app.get("/")
 def root():

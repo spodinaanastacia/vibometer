@@ -9,22 +9,31 @@ import { RatingModal } from '../components/RatingModal';
 export const StandsPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
-  const { registeredEventIds, ratings, submitRating } = useStudentStore();
+  const { eventRegistrations, ratings, submitRating, syncRatingsFromBackend } = useStudentStore();
 
   const [event, setEvent] = useState<EventItem | null>(null);
   const [stands, setStands] = useState<StandItem[]>([]);
   const [selectedStand, setSelectedStand] = useState<StandItem | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const eventStudentId = eventId ? eventRegistrations[eventId] : undefined;
 
   useEffect(() => {
     if (!eventId) return;
-    if (!registeredEventIds.includes(eventId)) {
+    if (!eventStudentId) {
       navigate(`/event/${eventId}/register`);
       return;
     }
 
     studentApi.getEventById(eventId).then((e) => setEvent(e ?? null));
-    studentApi.getStandsByEventId(eventId).then(setStands);
-  }, [eventId, registeredEventIds, navigate]);
+    studentApi
+      .getStandsByEventId(eventId, eventStudentId)
+      .then(({ stands: loadedStands, myRatings }) => {
+        setStands(loadedStands);
+        syncRatingsFromBackend(eventId, myRatings);
+      })
+      .catch((err) => setErrorMsg(err.message));
+  }, [eventId, eventStudentId, navigate, syncRatingsFromBackend]);
 
   const eventRatings = ratings.filter((r) => r.eventId === eventId);
   const ratedCount = eventRatings.length;
@@ -34,29 +43,30 @@ export const StandsPage: React.FC = () => {
   const getUserRatingForStand = (standId: string) =>
     eventRatings.find((r) => r.standId === standId)?.rating;
 
-  const handleSaveRating = (ratingValue: number) => {
-    if (!eventId || !selectedStand) return;
-    submitRating(eventId, selectedStand.id, ratingValue);
+  const handleSaveRating = async (ratingValue: number) => {
+    if (!eventId || !selectedStand || !eventStudentId) return;
 
-    setStands((prev) =>
-      prev.map((s) => {
-        if (s.id !== selectedStand.id) return s;
-        const newVotes = s.votesCount + 1;
-        const newAvg =
-          s.avgRating === null
-            ? ratingValue
-            : Number(((s.avgRating * s.votesCount + ratingValue) / newVotes).toFixed(1));
-        return { ...s, avgRating: newAvg, votesCount: newVotes };
-      })
-    );
-    setSelectedStand(null);
+    try {
+      await studentApi.rateStand(selectedStand.id, eventStudentId, ratingValue);
+      submitRating(eventId, selectedStand.id, ratingValue);
+
+      // Перезагружаем актуальные средние оценки стендов с бэкенда
+      const { stands: updatedStands } = await studentApi.getStandsByEventId(eventId, eventStudentId);
+      setStands(updatedStands);
+      setSelectedStand(null);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Ошибка при сохранении оценки');
+    }
   };
+
+  if (errorMsg) {
+    return <div className="text-red-500 py-10 text-center font-semibold">{errorMsg}</div>;
+  }
 
   if (!event) return <div className="text-zinc-500 py-10 text-center">Загрузка каталога...</div>;
 
   return (
     <div className="space-y-6">
-      {/* Шапка мероприятия + Графитовый прогресс-бар */}
       <div className="bg-white/60 dark:bg-[#161816] border border-black/10 dark:border-[#262A26] rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black text-[#222422] dark:text-white">
@@ -88,64 +98,69 @@ export const StandsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Сетка графитовых карточек стендов */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {stands.map((stand) => {
-          const userRating = getUserRatingForStand(stand.id);
-          return (
-            <div
-              key={stand.id}
-              className="bg-[#383838] dark:bg-[#161816] border border-[#4A4A4A] dark:border-[#262A26] rounded-3xl p-5 flex flex-col justify-between text-white shadow-md dark:shadow-none"
-            >
-              <div>
-                <div className="flex justify-between items-start mb-3">
-                  <div>
-                    <h3 className="text-xl font-black text-white">{stand.name}</h3>
-                    <p className="text-xs text-zinc-300 dark:text-zinc-400">{stand.tagline}</p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-md bg-[#2A2A2A] dark:bg-[#222522] text-zinc-300 dark:text-zinc-400 text-[10px] font-mono">
-                    {stand.position.code}
-                  </span>
-                </div>
-                <p className="text-xs text-zinc-300 dark:text-zinc-400 leading-relaxed mb-5">
-                  {stand.description}
-                </p>
-              </div>
-
-              {userRating ? (
-                <div className="bg-[#2B2B2B] dark:bg-[#1E211E] border border-white/10 dark:border-[#2D332D] rounded-2xl p-3 flex items-center justify-between">
-                  <span className="text-xs text-zinc-300 dark:text-zinc-400">Ваша оценка:</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-black text-[#5CE600]">
-                      {userRating.toFixed(1)}
+      {stands.length === 0 ? (
+        <div className="text-center py-12 text-sm text-zinc-500">
+          В этом мероприятии пока нет добавленных стендов.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {stands.map((stand) => {
+            const userRating = getUserRatingForStand(stand.id);
+            return (
+              <div
+                key={stand.id}
+                className="bg-[#383838] dark:bg-[#161816] border border-[#4A4A4A] dark:border-[#262A26] rounded-3xl p-5 flex flex-col justify-between text-white shadow-md dark:shadow-none"
+              >
+                <div>
+                  <div className="flex justify-between items-start mb-3">
+                    <div>
+                      <h3 className="text-xl font-black text-white">{stand.name}</h3>
+                      <p className="text-xs text-zinc-300 dark:text-zinc-400">{stand.tagline}</p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-md bg-[#2A2A2A] dark:bg-[#222522] text-zinc-300 dark:text-zinc-400 text-[10px] font-mono">
+                      {stand.position.code}
                     </span>
-                    <div className="flex">
-                      {Array.from({ length: 5 }, (_, i) => i + 1).map((star) => (
-                        <Star
-                          key={star}
-                          className={`w-3.5 h-3.5 ${
-                            star <= userRating
-                              ? 'text-[#5CE600] fill-[#5CE600]'
-                              : 'text-zinc-500'
-                          }`}
-                        />
-                      ))}
+                  </div>
+                  <p className="text-xs text-zinc-300 dark:text-zinc-400 leading-relaxed mb-5">
+                    {stand.description}
+                  </p>
+                </div>
+
+                {userRating ? (
+                  <div className="bg-[#2B2B2B] dark:bg-[#1E211E] border border-white/10 dark:border-[#2D332D] rounded-2xl p-3 flex items-center justify-between">
+                    <span className="text-xs text-zinc-300 dark:text-zinc-400">Ваша оценка:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-black text-[#5CE600]">
+                        {userRating.toFixed(1)}
+                      </span>
+                      <div className="flex">
+                        {Array.from({ length: 5 }, (_, i) => i + 1).map((star) => (
+                          <Star
+                            key={star}
+                            className={`w-3.5 h-3.5 ${
+                              star <= userRating
+                                ? 'text-[#5CE600] fill-[#5CE600]'
+                                : 'text-zinc-500'
+                            }`}
+                          />
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setSelectedStand(stand)}
-                  className="w-full py-3.5 rounded-2xl bg-[#5CE600] hover:bg-[#6EFF0A] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer"
-                >
-                  ОЦЕНИТЬ
-                  <Zap className="w-4 h-4 fill-black" />
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                ) : (
+                  <button
+                    onClick={() => setSelectedStand(stand)}
+                    className="w-full py-3.5 rounded-2xl bg-[#5CE600] hover:bg-[#6EFF0A] text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    ОЦЕНИТЬ
+                    <Zap className="w-4 h-4 fill-black" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {selectedStand && (
         <RatingModal

@@ -4,15 +4,23 @@ import { StudentProfile, StudentRating } from '../types/domain';
 
 interface StudentState {
   profile: StudentProfile | null;
-  registeredEventIds: string[];
+  // Словарь: { [eventId]: event_student_id (UUID из таблицы event_student) }
+  eventRegistrations: Record<string, string>;
   ratings: StudentRating[];
   activeEventId: string | null;
   theme: 'dark' | 'light';
 
   setActiveEventId: (eventId: string | null) => void;
-  registerStudent: (email: string, newsletterConsent: boolean, eventId: string) => void;
+  setBackendAuth: (params: {
+    studentId: string;
+    eventStudentId: string;
+    email: string;
+    newsletterConsent: boolean;
+    eventId: string;
+  }) => void;
   updateProfile: (data: Partial<Pick<StudentProfile, 'email' | 'firstName' | 'lastName' | 'middleName'>>) => void;
   submitRating: (eventId: string, standId: string, rating: number) => void;
+  syncRatingsFromBackend: (eventId: string, items: { standId: string; rating: number }[]) => void;
   toggleTheme: () => void;
   logout: () => void;
 }
@@ -28,20 +36,22 @@ export const useStudentStore = create<StudentState>()(
   persist(
     (set, get) => ({
       profile: null,
-      registeredEventIds: [],
+      eventRegistrations: {},
       ratings: [],
       activeEventId: null,
       theme: 'dark',
 
       setActiveEventId: (eventId) => set({ activeEventId: eventId }),
 
-      registerStudent: (email, newsletterConsent, eventId) => {
+      setBackendAuth: ({ studentId, eventStudentId, email, newsletterConsent, eventId }) => {
         const existingProfile = get().profile;
+        const shortCode = `${studentId.slice(0, 4).toUpperCase()}-2026`;
+
         const profile: StudentProfile = existingProfile
-          ? { ...existingProfile, email, newsletterConsent }
+          ? { ...existingProfile, id: studentId, email, newsletterConsent }
           : {
-              id: crypto.randomUUID(),
-              sessionCode: `${Math.floor(100 + Math.random() * 900)}-X-2026`,
+              id: studentId,
+              sessionCode: shortCode,
               email,
               emailVerified: false,
               firstName: '',
@@ -50,12 +60,12 @@ export const useStudentStore = create<StudentState>()(
               newsletterConsent,
             };
 
-        const registered = new Set(get().registeredEventIds);
-        registered.add(eventId);
-
         set({
           profile,
-          registeredEventIds: Array.from(registered),
+          eventRegistrations: {
+            ...get().eventRegistrations,
+            [eventId]: eventStudentId,
+          },
           activeEventId: eventId,
         });
       },
@@ -89,6 +99,17 @@ export const useStudentStore = create<StudentState>()(
         });
       },
 
+      syncRatingsFromBackend: (eventId, items) => {
+        const otherEventsRatings = get().ratings.filter((r) => r.eventId !== eventId);
+        const synced = items.map((item) => ({
+          eventId,
+          standId: item.standId,
+          rating: item.rating,
+          createdAt: new Date().toISOString(),
+        }));
+        set({ ratings: [...otherEventsRatings, ...synced] });
+      },
+
       toggleTheme: () => {
         const next = get().theme === 'dark' ? 'light' : 'dark';
         applyThemeClass(next);
@@ -98,7 +119,7 @@ export const useStudentStore = create<StudentState>()(
       logout: () =>
         set({
           profile: null,
-          registeredEventIds: [],
+          eventRegistrations: {},
           ratings: [],
           activeEventId: null,
         }),

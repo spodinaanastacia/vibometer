@@ -9,18 +9,24 @@ import { useStudentStore } from '../store/useStudentStore';
 
 export const MapPage: React.FC = () => {
   const { eventId } = useParams<{ eventId?: string }>();
-  const { registeredEventIds, ratings, submitRating } = useStudentStore();
+  const { eventRegistrations, ratings, submitRating, syncRatingsFromBackend } = useStudentStore();
 
   const [stands, setStands] = useState<StandItem[]>([]);
   const [search, setSearch] = useState('');
   const [selectedStand, setSelectedStand] = useState<StandItem | null>(null);
 
-  const isRegistered = Boolean(eventId && registeredEventIds.includes(eventId));
+  const eventStudentId = eventId ? eventRegistrations[eventId] : undefined;
+  const isRegistered = Boolean(eventId && eventStudentId);
 
   useEffect(() => {
-    if (!eventId || !isRegistered) return;
-    studentApi.getStandsByEventId(eventId).then(setStands);
-  }, [eventId, isRegistered]);
+    if (!eventId || !eventStudentId) return;
+    studentApi
+      .getStandsByEventId(eventId, eventStudentId)
+      .then(({ stands: loadedStands, myRatings }) => {
+        setStands(loadedStands);
+        syncRatingsFromBackend(eventId, myRatings);
+      });
+  }, [eventId, eventStudentId, syncRatingsFromBackend]);
 
   if (!eventId || !isRegistered) {
     return (
@@ -54,22 +60,18 @@ export const MapPage: React.FC = () => {
     );
   }
 
-  const handleSaveRating = (ratingValue: number) => {
-    if (!eventId || !selectedStand) return;
-    submitRating(eventId, selectedStand.id, ratingValue);
+  const handleSaveRating = async (ratingValue: number) => {
+    if (!eventId || !selectedStand || !eventStudentId) return;
+    try {
+      await studentApi.rateStand(selectedStand.id, eventStudentId, ratingValue);
+      submitRating(eventId, selectedStand.id, ratingValue);
 
-    setStands((prev) =>
-      prev.map((s) => {
-        if (s.id !== selectedStand.id) return s;
-        const newVotes = s.votesCount + 1;
-        const newAvg =
-          s.avgRating === null
-            ? ratingValue
-            : Number(((s.avgRating * s.votesCount + ratingValue) / newVotes).toFixed(1));
-        return { ...s, avgRating: newAvg, votesCount: newVotes };
-      })
-    );
-    setSelectedStand(null);
+      const { stands: updatedStands } = await studentApi.getStandsByEventId(eventId, eventStudentId);
+      setStands(updatedStands);
+      setSelectedStand(null);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Ошибка при сохранении оценки');
+    }
   };
 
   const popularStands = [...stands]
@@ -79,7 +81,6 @@ export const MapPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Заголовок и поиск */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl sm:text-3xl font-black uppercase text-[#222422] dark:text-white">
@@ -102,7 +103,6 @@ export const MapPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Цветовая легенда карты */}
       <div className="flex flex-wrap items-center gap-5 text-[11px] font-mono font-semibold text-zinc-700 dark:text-zinc-400">
         <span className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-[#5CE600]" />
@@ -118,7 +118,6 @@ export const MapPage: React.FC = () => {
         </span>
       </div>
 
-      {/* Интерактивная гексагональная сетка */}
       <div className="bg-white/45 dark:bg-[#121412] border border-black/10 dark:border-[#242824] rounded-3xl p-4 sm:p-8 min-h-[380px] flex items-center justify-center">
         <HexMap
           stands={stands}
@@ -127,7 +126,6 @@ export const MapPage: React.FC = () => {
         />
       </div>
 
-      {/* Блок "Популярные локации" */}
       <div className="bg-[#383838] dark:bg-[#161816] border border-[#4A4A4A] dark:border-[#262A26] rounded-3xl p-5 sm:p-6 text-white">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-xs font-mono font-bold text-white uppercase tracking-wider flex items-center gap-2">
@@ -152,7 +150,6 @@ export const MapPage: React.FC = () => {
                 <span className="text-xs font-bold text-[#5CE600] block">
                   {st.avgRating?.toFixed(1)} ★
                 </span>
-                <span className="text-[10px] text-zinc-400">{st.votesCount} оценок</span>
               </div>
             </div>
           ))}

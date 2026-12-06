@@ -7,6 +7,8 @@ import { RegisterPage } from './pages/RegisterPage';
 import { StandsPage } from './pages/StandsPage';
 import { MapPage } from './pages/MapPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { YandexCallbackPage } from './pages/YandexCallbackPage';
+
 
 export const App: React.FC = () => {
   return (

@@ -31,7 +31,7 @@ export const HexMap: React.FC<HexMapProps> = ({ stands, searchQuery, onSelectSta
 
   const getHexStyle = (stand?: StandItem) => {
     if (!stand) {
-      return 'bg-white/90 dark:bg-[#191C19] text-zinc-400 dark:text-zinc-700';
+      return 'bg-[#DDF5D2] dark:bg-[#191C19] text-transparent dark:text-zinc-700';
     }
 
     const matchesSearch =
@@ -40,11 +40,11 @@ export const HexMap: React.FC<HexMapProps> = ({ stands, searchQuery, onSelectSta
       stand.position.sector.toLowerCase().includes(searchQuery.toLowerCase());
 
     if (!matchesSearch) {
-      return 'bg-white/40 dark:bg-[#1E221E] text-zinc-500 opacity-30';
+      return 'bg-white/60 dark:bg-[#1E221E] text-zinc-400 opacity-40';
     }
 
     if (stand.avgRating === null) {
-      return 'bg-[#D6E8CE] dark:bg-[#2B332B] text-[#222422] dark:text-white hover:bg-[#C2DFB5] dark:hover:bg-[#384438] cursor-pointer';
+      return 'bg-white dark:bg-[#2B332B] text-[#141514] dark:text-white hover:bg-zinc-50 dark:hover:bg-[#384438] cursor-pointer shadow-xs';
     }
     if (stand.avgRating >= 4.5) {
       return 'bg-[#5CE600] text-black shadow-[0_0_25px_rgba(92,230,0,0.45)] cursor-pointer';
@@ -91,21 +91,21 @@ export const HexMap: React.FC<HexMapProps> = ({ stands, searchQuery, onSelectSta
       </div>
 
       {hoveredStand && (
-        <div className="mt-6 bg-[#383838] dark:bg-[#161816] border border-[#5CE600]/60 rounded-2xl p-4 w-full max-w-xs shadow-xl text-white">
+        <div className="mt-6 bg-white dark:bg-[#161816] border border-zinc-200 dark:border-[#5CE600]/60 rounded-2xl p-4 w-full max-w-xs shadow-lg text-[#141514] dark:text-white">
           <div className="flex justify-between items-start">
             <div>
-              <span className="text-[10px] font-mono text-[#5CE600] uppercase">
+              <span className="text-[10px] font-mono font-bold text-[#399E00] dark:text-[#5CE600] uppercase">
                 {hoveredStand.position.sector}
               </span>
-              <h4 className="text-base font-black text-white uppercase">
+              <h4 className="text-base font-black uppercase">
                 СТЕНД: {hoveredStand.name}
               </h4>
             </div>
-            <span className="text-xs font-mono font-bold bg-[#5CE600]/20 text-[#5CE600] px-2 py-0.5 rounded">
+            <span className="text-xs font-mono font-bold bg-[#E5F7DC] dark:bg-[#5CE600]/20 text-[#287A00] dark:text-[#5CE600] px-2 py-0.5 rounded">
               Вайб: {hoveredStand.avgRating ? `${hoveredStand.avgRating.toFixed(1)} / 5` : 'Нет оценок'}
             </span>
           </div>
-          <p className="text-xs text-zinc-300 dark:text-zinc-400 mt-1.5">{hoveredStand.tagline}</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5">{hoveredStand.tagline}</p>
           <button
             onClick={() => onSelectStand(hoveredStand)}
             className="mt-3 w-full py-2 rounded-xl bg-[#5CE600] text-black text-xs font-black uppercase cursor-pointer"

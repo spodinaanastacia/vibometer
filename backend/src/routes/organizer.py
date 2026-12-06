@@ -307,3 +307,67 @@ def export_event_report(event_id: UUID):
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
+
+
+# =====================================================================
+# 7. СПИСОК СОБЫТИЙ И ДЕТАЛИ ДЛЯ ДАШБОРДА ОРГАНИЗАТОРА
+# =====================================================================
+@router.get("/{organizer_id}/events")
+def get_organizer_events(organizer_id: UUID):
+    query = """
+        SELECT e.id, e.name, e.description, e.status, e.date, e.start_at, e.end_at, e.location,
+               (SELECT COUNT(*) FROM moodmape.stand s WHERE s.event_id = e.id) as stands_count
+        FROM moodmape.event e
+        WHERE e.owner_id = %s
+        ORDER BY e.date DESC;
+    """
+    return execute_query(query, (str(organizer_id),), fetch_all=True)
+
+@router.get("/event/{event_id}/details")
+@router.get("/event/{event_id}/details")
+def get_organizer_event_details(event_id: UUID):
+    event = execute_query(
+        "SELECT id, name, description, status, date, location FROM moodmape.event WHERE id = %s;",
+        (str(event_id),), fetch=True
+    )
+    if not event:
+        raise HTTPException(status_code=404, detail="Мероприятие не найдено")
+
+    # Генерируем SVG QR-код для уже созданного мероприятия
+    public_share_url = f"http://localhost:3000/event/{event_id}"
+    factory = qrcode.image.svg.SvgPathImage
+    qr = qrcode.QRCode(version=1, box_size=10, border=4, image_factory=factory)
+    qr.add_data(public_share_url)
+    qr.make(fit=True)
+    qr_code_svg_string = qr.make_image().to_string(encoding='unicode')
+
+    stands = execute_query("""
+        SELECT s.id, s.name, s.description, s.logo, s.map_position,
+               ROUND(AVG(r.rating), 2) as average_rating,
+               COUNT(r.id) as votes_count
+        FROM moodmape.stand s
+        LEFT JOIN moodmape.rating r ON s.id = r.stand_id
+        WHERE s.event_id = %s
+        GROUP BY s.id
+        ORDER BY average_rating DESC NULLS LAST, s.name ASC;
+    """, (str(event_id),), fetch_all=True)
+
+    stats = execute_query("""
+        SELECT 
+            (SELECT COUNT(*) FROM moodmape.event_student WHERE event_id = %s) as participants_count,
+            (SELECT COUNT(*) FROM moodmape.rating r JOIN moodmape.stand s ON r.stand_id = s.id WHERE s.event_id = %s) as votes_count
+    """, (str(event_id), str(event_id)), fetch=True)
+
+    return {
+        "event": event,
+        "qr_code_svg": qr_code_svg_string,
+        "share_url": public_share_url,
+        "stands": [
+            {
+                **st,
+                "average_rating": float(st["average_rating"]) if st["average_rating"] else None
+            }
+            for st in stands
+        ],
+        "stats": stats
+    }

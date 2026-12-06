@@ -54,6 +54,17 @@ def change_organizer_status(organizer_id: UUID, payload: AdminUpdateStatusReques
 
     return {"status": "success", "new_status": payload.status}
 
+@router.get("/organizers")
+def get_all_organizers():
+    """Возвращает список всех организаторов для управления доступом."""
+    query = """
+        SELECT o.id, o.email, o.company_name, o.status, o.events_limit, o.created_at,
+               (SELECT COUNT(*) FROM moodmape.event e WHERE e.owner_id = o.id) as events_count
+        FROM moodmape.organizer o
+        ORDER BY o.created_at DESC;
+    """
+    return execute_query(query, fetch_all=True)
+
 
 # =====================================================================
 # 2. СКВОЗНОЙ ПОИСК ПО ВСЕМ ТАБЛИЦАМ (UC-АДМ-2)

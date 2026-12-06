@@ -50,7 +50,6 @@ export const StandsPage: React.FC = () => {
       await studentApi.rateStand(selectedStand.id, eventStudentId, ratingValue);
       submitRating(eventId, selectedStand.id, ratingValue);
 
-      // Перезагружаем актуальные средние оценки стендов с бэкенда
       const { stands: updatedStands } = await studentApi.getStandsByEventId(eventId, eventStudentId);
       setStands(updatedStands);
       setSelectedStand(null);
@@ -67,31 +66,32 @@ export const StandsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white/60 dark:bg-[#161816] border border-black/10 dark:border-[#262A26] rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+      {/* Шапка мероприятия + Белый прогресс-бар */}
+      <div className="bg-white dark:bg-[#161816] border border-zinc-200 dark:border-[#262A26] rounded-3xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs dark:shadow-none">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#222422] dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-black text-[#141514] dark:text-white">
             {event.name}
           </h1>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 flex items-center gap-2">
-            <MapPin className="w-3.5 h-3.5 text-[#48B800] dark:text-[#5CE600]" />
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 flex items-center gap-2">
+            <MapPin className="w-3.5 h-3.5 text-[#399E00] dark:text-[#5CE600]" />
             {event.timeRange} • {event.location}
           </p>
         </div>
 
-        <div className="w-full md:w-72 bg-[#383838] dark:bg-[#1E211E] p-4 rounded-2xl border border-transparent dark:border-[#2A2E2A] text-white">
+        <div className="w-full md:w-72 bg-[#F9F4E8] dark:bg-[#1E211E] p-4 rounded-2xl border border-zinc-200 dark:border-[#2A2E2A]">
           <div className="flex justify-between items-center text-xs font-mono mb-2">
-            <span className="text-zinc-300 dark:text-zinc-400 uppercase">ТВОЙ ПРОГРЕСС</span>
-            <span className="text-[#5CE600] font-bold">{progressPercent}%</span>
+            <span className="text-zinc-500 dark:text-zinc-400 uppercase">ТВОЙ ПРОГРЕСС</span>
+            <span className="text-[#399E00] dark:text-[#5CE600] font-bold">{progressPercent}%</span>
           </div>
-          <div className="w-full h-2 bg-black/40 dark:bg-[#121412] rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-zinc-200 dark:bg-[#121412] rounded-full overflow-hidden">
             <div
               className="h-full bg-[#5CE600] transition-all duration-500"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          <p className="text-xs text-zinc-300 dark:text-zinc-400 mt-2">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-2">
             Оценено стендов:{' '}
-            <span className="text-[#5CE600] font-bold">
+            <span className="text-[#399E00] dark:text-[#5CE600] font-bold">
               {ratedCount} из {totalCount}
             </span>
           </p>
@@ -109,28 +109,30 @@ export const StandsPage: React.FC = () => {
             return (
               <div
                 key={stand.id}
-                className="bg-[#383838] dark:bg-[#161816] border border-[#4A4A4A] dark:border-[#262A26] rounded-3xl p-5 flex flex-col justify-between text-white shadow-md dark:shadow-none"
+                className="bg-white dark:bg-[#161816] border border-zinc-200 dark:border-[#262A26] rounded-3xl p-5 flex flex-col justify-between text-[#141514] dark:text-white shadow-xs dark:shadow-none"
               >
                 <div>
                   <div className="flex justify-between items-start mb-3">
                     <div>
-                      <h3 className="text-xl font-black text-white">{stand.name}</h3>
-                      <p className="text-xs text-zinc-300 dark:text-zinc-400">{stand.tagline}</p>
+                      <h3 className="text-xl font-black text-[#141514] dark:text-white">
+                        {stand.name}
+                      </h3>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">{stand.tagline}</p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-md bg-[#2A2A2A] dark:bg-[#222522] text-zinc-300 dark:text-zinc-400 text-[10px] font-mono">
+                    <span className="px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-[#222522] text-zinc-600 dark:text-zinc-400 text-[10px] font-mono">
                       {stand.position.code}
                     </span>
                   </div>
-                  <p className="text-xs text-zinc-300 dark:text-zinc-400 leading-relaxed mb-5">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed mb-5">
                     {stand.description}
                   </p>
                 </div>
 
                 {userRating ? (
-                  <div className="bg-[#2B2B2B] dark:bg-[#1E211E] border border-white/10 dark:border-[#2D332D] rounded-2xl p-3 flex items-center justify-between">
-                    <span className="text-xs text-zinc-300 dark:text-zinc-400">Ваша оценка:</span>
+                  <div className="bg-[#F9F4E8] dark:bg-[#1E211E] border border-zinc-200 dark:border-[#2D332D] rounded-2xl p-3 flex items-center justify-between">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400">Ваша оценка:</span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-black text-[#5CE600]">
+                      <span className="text-sm font-black text-[#399E00] dark:text-[#5CE600]">
                         {userRating.toFixed(1)}
                       </span>
                       <div className="flex">
@@ -140,7 +142,7 @@ export const StandsPage: React.FC = () => {
                             className={`w-3.5 h-3.5 ${
                               star <= userRating
                                 ? 'text-[#5CE600] fill-[#5CE600]'
-                                : 'text-zinc-500'
+                                : 'text-zinc-300 dark:text-zinc-500'
                             }`}
                           />
                         ))}

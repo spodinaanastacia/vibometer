@@ -4,7 +4,6 @@ import { StudentProfile, StudentRating } from '../types/domain';
 
 interface StudentState {
   profile: StudentProfile | null;
-  // Словарь: { [eventId]: event_student_id (UUID из таблицы event_student) }
   eventRegistrations: Record<string, string>;
   ratings: StudentRating[];
   activeEventId: string | null;
@@ -17,6 +16,15 @@ interface StudentState {
     email: string;
     newsletterConsent: boolean;
     eventId: string;
+  }) => void;
+  setDirectProfile: (data: {
+    id: string;
+    email: string;
+    emailVerified: boolean;
+    firstName?: string;
+    lastName?: string;
+    middleName?: string;
+    newsletterConsent: boolean;
   }) => void;
   updateProfile: (data: Partial<Pick<StudentProfile, 'email' | 'firstName' | 'lastName' | 'middleName'>>) => void;
   submitRating: (eventId: string, standId: string, rating: number) => void;
@@ -67,6 +75,22 @@ export const useStudentStore = create<StudentState>()(
             [eventId]: eventStudentId,
           },
           activeEventId: eventId,
+        });
+      },
+
+      setDirectProfile: (data) => {
+        const shortCode = `${data.id.slice(0, 4).toUpperCase()}-2026`;
+        set({
+          profile: {
+            id: data.id,
+            sessionCode: shortCode,
+            email: data.email,
+            emailVerified: data.emailVerified,
+            firstName: data.firstName ?? '',
+            lastName: data.lastName ?? '',
+            middleName: data.middleName ?? '',
+            newsletterConsent: data.newsletterConsent,
+          },
         });
       },
 

@@ -46,6 +46,21 @@ class EventShortInfo(BaseModel):
     location: str
     status: str  # Будет принимать значения: "Текущее", "Предстоящее", "Завершено"
 
+class StudentProfileResponse(BaseModel):
+    id: UUID
+    email: str
+    email_verified: bool
+    last_name: Optional[str] = None
+    first_name: Optional[str] = None
+    middle_name: Optional[str] = None
+
+class StudentProfileUpdateRequest(BaseModel):
+    email: Optional[str] = None
+    last_name: Optional[str] = None
+    first_name: Optional[str] = None
+    middle_name: Optional[str] = None
+
+
 # --- МОРШРУТЫ ОРГАНИЗАТОРА ---
 
 # 1. Авторизация

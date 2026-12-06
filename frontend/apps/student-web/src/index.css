@@ -10,8 +10,8 @@
 }
 
 body {
-  background-color: #F6E7E5;
-  color: #222422;
+  background-color: #F9F4E8;
+  color: #141514;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
@@ -22,4 +22,23 @@ html.dark body {
 
 .hex-clip {
   clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+}
+
+/* Фикс автозаполнения браузера в тёмной теме */
+html.dark input:-webkit-autofill,
+html.dark input:-webkit-autofill:hover,
+html.dark input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #1E211E inset !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  caret-color: #FFFFFF;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* Фикс автозаполнения браузера в светлой теме */
+html.light input:-webkit-autofill,
+html.light input:-webkit-autofill:hover,
+html.light input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
+  -webkit-text-fill-color: #141514 !important;
+  caret-color: #141514;
 }

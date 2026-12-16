@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { CalendarDays, BarChart3, User, Map, LogOut, Sun, Moon } from 'lucide-react';
 import { useOrganizerStore } from '../store/useOrganizerStore';
+import { Footer } from './Footer';
 
 export const OrganizerLayout: React.FC = () => {
   const { session, selectedEventId, theme, toggleTheme, logout } = useOrganizerStore();
@@ -99,11 +100,12 @@ export const OrganizerLayout: React.FC = () => {
         )}
       </aside>
 
-      {/* Основная область */}
-      <main className="flex-1 md:pl-64 pb-24 md:pb-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+      {/* Основная область с подвалом */}
+      <main className="flex-1 md:pl-64 pb-20 md:pb-0 flex flex-col justify-between">
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
           <Outlet />
         </div>
+        <Footer />
       </main>
 
       {/* Мобильный нижний таббар */}

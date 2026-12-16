@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Building2, Search, User, LogOut, Sun, Moon } from 'lucide-react';
 import { useAdminStore } from '../store/useAdminStore';
+import { Footer } from './Footer';
 
 export const AdminLayout: React.FC = () => {
   const { adminLogin, logout, theme, toggleTheme } = useAdminStore();
@@ -74,7 +75,7 @@ export const AdminLayout: React.FC = () => {
         )}
       </aside>
 
-      {/* Основная колонка со сквозной верхней строкой поиска на десктопе */}
+      {/* Основная колонка со сквозной верхней строкой поиска и подвалом */}
       <div className="flex-1 md:pl-64 flex flex-col min-h-screen">
         <header className="hidden md:flex h-16 bg-white dark:bg-[#121412] border-b border-zinc-200 dark:border-[#242824] px-8 items-center justify-between gap-4 sticky top-0 z-20">
           <form onSubmit={handleTopSearchSubmit} className="relative w-full max-w-md">
@@ -97,10 +98,11 @@ export const AdminLayout: React.FC = () => {
           </button>
         </header>
 
-        <main className="flex-1 pb-24 md:pb-10">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <main className="flex-1 pb-20 md:pb-0 flex flex-col justify-between">
+          <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
             <Outlet />
           </div>
+          <Footer />
         </main>
       </div>
 

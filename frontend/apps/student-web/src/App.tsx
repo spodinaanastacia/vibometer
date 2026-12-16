@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter as BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { ShowcasePage } from './pages/ShowcasePage';
 import { EventInfoPage } from './pages/EventInfoPage';
@@ -8,7 +8,6 @@ import { StandsPage } from './pages/StandsPage';
 import { MapPage } from './pages/MapPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { YandexCallbackPage } from './pages/YandexCallbackPage';
-
 
 export const App: React.FC = () => {
   return (
@@ -34,7 +33,10 @@ export const App: React.FC = () => {
           {/* Экран 7: Личный профиль участника */}
           <Route path="/profile" element={<ProfilePage />} />
 
-          {/* Резервный редирект */}
+          {/* Обработка возврата из Яндекс ID */}
+          <Route path="/auth/yandex/callback" element={<YandexCallbackPage />} />
+
+          {/* Резервный редирект (строго в самом конце) */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

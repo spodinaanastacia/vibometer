@@ -1,0 +1,84 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build all 3 frontends
+        run: |
+          mkdir -p public-site
+
+          cd frontend/apps/student-web
+          npm install
+          npx vite build --base=./
+          cp -r dist ../../../public-site/student
+          cd ../../..
+
+          cd frontend/apps/organizer-web
+          npm install
+          npx vite build --base=./
+          cp -r dist ../../../public-site/organizer
+          cd ../../..
+
+          cd frontend/apps/admin-web
+          npm install
+          npx vite build --base=./
+          cp -r dist ../../../public-site/admin
+          cd ../../..
+
+          cat << 'EOF' > public-site/index.html
+          <!DOCTYPE html>
+          <html lang="ru">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>Вайбометр — Выбор модуля</title>
+            <style>
+              body { font-family: system-ui, sans-serif; background: #0D0E0D; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
+              h1 { color: #5CE600; font-size: 2.2rem; margin-bottom: 8px; text-transform: uppercase; }
+              p { color: #a1a1aa; margin-bottom: 32px; }
+              .grid { display: grid; gap: 16px; width: 100%; max-width: 420px; }
+              a { display: block; padding: 18px 24px; background: #161816; border: 1px solid #262A26; border-radius: 16px; color: #fff; text-decoration: none; font-weight: 800; text-transform: uppercase; transition: 0.2s; }
+              a:hover { border-color: #5CE600; color: #5CE600; transform: translateY(-2px); }
+            </style>
+          </head>
+          <body>
+            <h1>ВАЙБОМЕТР</h1>
+            <p>Выберите модуль платформы для просмотра</p>
+            <div class="grid">
+              <a href="./student/">1. Модуль Студента</a>
+              <a href="./organizer/">2. Модуль Организатора</a>
+              <a href="./admin/">3. Модуль Администратора</a>
+            </div>
+          </body>
+          </html>
+          EOF
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./public-site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

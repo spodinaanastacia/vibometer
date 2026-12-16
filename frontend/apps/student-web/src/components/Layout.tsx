@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { LayoutGrid, Map, User, LogOut, Sun, Moon } from 'lucide-react';
 import { useStudentStore } from '../store/useStudentStore';
+import { Footer } from './Footer';
 
 export const Layout: React.FC = () => {
   const { profile, activeEventId, logout, theme, toggleTheme } = useStudentStore();
@@ -113,11 +114,12 @@ export const Layout: React.FC = () => {
           )}
         </aside>
 
-        {/* Основная рабочая область */}
-        <main className="flex-1 md:pl-64 pb-24 md:pb-10">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        {/* Основная рабочая область с подвалом */}
+        <main className="flex-1 md:pl-64 pb-20 md:pb-0 flex flex-col justify-between">
+          <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
             <Outlet />
           </div>
+          <Footer />
         </main>
       </div>
 

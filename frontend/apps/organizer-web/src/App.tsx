@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter as BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { OrganizerLayout } from './components/OrganizerLayout';
 import { LoginPage } from './pages/LoginPage';
 import { EventsPage } from './pages/EventsPage';

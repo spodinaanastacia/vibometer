@@ -9,6 +9,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
 from io import BytesIO
+from urllib.parse import quote
 
 router = APIRouter(prefix="/api/v1/organizer", tags=["Organizer Module"])
 
@@ -301,12 +302,13 @@ def export_event_report(event_id: UUID):
 
     filename = f"Report_{event['name'].replace(' ', '_')}.xlsx"
 
-    # Возвращаем файл в браузер в виде скачиваемого потока данных
+    encoded_filename = quote(filename)
     return StreamingResponse(
         file_stream,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
-    )
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{encoded_filename}"}
+)
+
 
 
 # =====================================================================

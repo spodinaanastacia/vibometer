@@ -251,7 +251,7 @@ export const studentApi = {
   },
 
 
-    async authWithYandex(
+      async authWithYandex(
     code: string,
     eventId?: string,
     newsletterConsent = false
@@ -268,11 +268,15 @@ export const studentApi = {
 
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.detail || 'Ошибка авторизации через Яндекс ID');
+      const msg = Array.isArray(errData.detail)
+        ? errData.detail.map((e: { loc?: string[]; msg?: string }) => `${e.loc?.join('.')}: ${e.msg}`).join('; ')
+        : errData.detail;
+      throw new Error(msg || 'Ошибка авторизации через Яндекс ID');
     }
 
     return res.json();
   },
+
 
 
 };
